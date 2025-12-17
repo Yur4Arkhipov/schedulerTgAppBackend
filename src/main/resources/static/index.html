@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Task Planner</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-color: #1a1a2e;
+            --secondary-bg: #16213e;
+            --text-color: #eaeaea;
+            --text-secondary: #a0a0a0;
+            --accent-color: #4facfe;
+            --accent-gradient: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        body.light-theme {
+            --bg-color: #f5f5f5;
+            --secondary-bg: #ffffff;
+            --text-color: #1a1a2e;
+            --text-secondary: #666666;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            min-height: 100vh;
+            padding: 16px;
+            padding-bottom: 100px;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 24px;
+        }
+
+        .header-content {
+            text-align: left;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .header .subtitle {
+            font-size: 14px;
+            opacity: 0.6;
+        }
+
+        .settings-btn {
+            background: var(--secondary-bg);
+            border: none;
+            border-radius: 12px;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 20px;
+            transition: transform 0.2s;
+        }
+
+        .settings-btn:active {
+            transform: scale(0.95);
+        }
+
+        .stats {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            flex: 1;
+            background: var(--secondary-bg);
+            border-radius: 16px;
+            padding: 16px;
+            text-align: center;
+            transition: background-color 0.3s;
+        }
+
+        .stat-card .number {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--accent-color);
+        }
+
+        .stat-card .label {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .task-item {
+            background: var(--secondary-bg);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            transition: transform 0.2s, opacity 0.2s, background-color 0.3s;
+            cursor: pointer;
+        }
+
+        .task-item:active {
+            transform: scale(0.98);
+        }
+
+        .task-item.completed {
+            opacity: 0.5;
+        }
+
+        .task-item.completed .task-title {
+            text-decoration: line-through;
+        }
+
+        .checkbox {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid var(--accent-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .checkbox.checked {
+            background: var(--accent-color);
+        }
+
+        .checkbox.checked::after {
+            content: '✓';
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .task-content {
+            flex: 1;
+        }
+
+        .task-title {
+            font-size: 16px;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .task-description {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .task-meta {
+            display: flex;
+            gap: 12px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .task-meta span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .priority {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .priority.high { background: #ff6b6b; }
+        .priority.medium { background: #ffd93d; }
+        .priority.low { background: #6bcb77; }
+
+        .delete-btn {
+            background: none;
+            border: none;
+            color: #ff6b6b;
+            font-size: 18px;
+            cursor: pointer;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+            padding: 4px;
+        }
+
+        .delete-btn:hover {
+            opacity: 1;
+        }
+
+        /* FAB Button */
+        .fab-btn {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 60px;
+            height: 60px;
+            background: var(--accent-gradient);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            font-size: 28px;
+            font-weight: 300;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(79, 172, 254, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .fab-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-color);
+            border-radius: 24px 24px 0 0;
+            padding: 24px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s ease;
+            transition: background-color 0.3s;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .modal-header h2 {
+            font-size: 20px;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            color: var(--text-color);
+            cursor: pointer;
+            opacity: 0.6;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 14px 16px;
+            border-radius: 12px;
+            border: none;
+            background: var(--secondary-bg);
+            color: var(--text-color);
+            font-size: 16px;
+            outline: none;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .form-group textarea {
+            resize: none;
+            height: 100px;
+            font-family: inherit;
+        }
+
+        .priority-selector {
+            display: flex;
+            gap: 12px;
+        }
+
+        .priority-option {
+            flex: 1;
+            padding: 12px;
+            border-radius: 12px;
+            background: var(--secondary-bg);
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: border-color 0.2s, background-color 0.3s;
+        }
+
+        .priority-option.selected {
+            border-color: var(--accent-color);
+        }
+
+        .priority-option .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin: 0 auto 8px;
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 16px;
+            border-radius: 12px;
+            border: none;
+            background: var(--accent-gradient);
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+
+        .btn-danger {
+            background: #ff6b6b;
+            margin-top: 12px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        /* Settings Modal */
+        .settings-section {
+            margin-bottom: 24px;
+        }
+
+        .settings-section h3 {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        .settings-option {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            background: var(--secondary-bg);
+            border-radius: 12px;
+            margin-bottom: 8px;
+            transition: background-color 0.3s;
+        }
+
+        .settings-option span {
+            font-size: 16px;
+        }
+
+        .toggle-switch {
+            width: 50px;
+            height: 28px;
+            background: #444;
+            border-radius: 14px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.active {
+            background: var(--accent-color);
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            top: 3px;
+            left: 3px;
+            transition: transform 0.3s;
+        }
+
+        .toggle-switch.active::after {
+            transform: translateX(22px);
+        }
+
+        .lang-selector {
+            display: flex;
+            gap: 8px;
+        }
+
+        .lang-option {
+            padding: 8px 16px;
+            border-radius: 8px;
+            background: var(--secondary-bg);
+            border: 2px solid transparent;
+            cursor: pointer;
+            font-size: 14px;
+            transition: border-color 0.2s, background-color 0.3s;
+        }
+
+        .lang-option.selected {
+            border-color: var(--accent-color);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <h1 id="app-title">📋 Мои задачи</h1>
+            <p class="subtitle" id="greeting">Добро пожаловать!</p>
+        </div>
+        <button class="settings-btn" onclick="openSettings()">⚙️</button>
+    </div>
+
+    <div class="stats">
+        <div class="stat-card">
+            <div class="number" id="total-tasks">0</div>
+            <div class="label" data-i18n="stats.total">Всего</div>
+        </div>
+        <div class="stat-card">
+            <div class="number" id="completed-tasks">0</div>
+            <div class="label" data-i18n="stats.completed">Выполнено</div>
+        </div>
+        <div class="stat-card">
+            <div class="number" id="pending-tasks">0</div>
+            <div class="label" data-i18n="stats.pending">В работе</div>
+        </div>
+    </div>
+
+    <div class="section-title" data-i18n="sections.tasks">Задачи</div>
+    <div class="task-list" id="task-list">
+        <div class="empty-state" id="empty-state">
+            <div class="icon">📝</div>
+            <p data-i18n="empty.message">Задач пока нет.<br>Нажмите + чтобы создать!</p>
+        </div>
+    </div>
+
+    <button class="fab-btn" onclick="openTaskModal()">+</button>
+
+    <!-- Task Modal -->
+    <div class="modal-overlay" id="task-modal" onclick="closeTaskModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2 id="task-modal-title" data-i18n="modal.newTask">Новая задача</h2>
+                <button class="close-btn" onclick="closeTaskModal()">&times;</button>
+            </div>
+            <form id="task-form" onsubmit="saveTask(event)">
+                <div class="form-group">
+                    <label data-i18n="form.title">Название</label>
+                    <input type="text" id="task-title" data-i18n-placeholder="form.titlePlaceholder" placeholder="Что нужно сделать?" required>
+                </div>
+                <div class="form-group">
+                    <label data-i18n="form.description">Описание</label>
+                    <textarea id="task-description" data-i18n-placeholder="form.descriptionPlaceholder" placeholder="Дополнительные детали..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label data-i18n="form.date">Дата</label>
+                    <input type="date" id="task-date">
+                </div>
+                <div class="form-group">
+                    <label data-i18n="form.priority">Приоритет</label>
+                    <div class="priority-selector">
+                        <div class="priority-option" data-priority="low" onclick="selectPriority('low')">
+                            <div class="dot" style="background: #6bcb77;"></div>
+                            <span data-i18n="priority.low">Низкий</span>
+                        </div>
+                        <div class="priority-option selected" data-priority="medium" onclick="selectPriority('medium')">
+                            <div class="dot" style="background: #ffd93d;"></div>
+                            <span data-i18n="priority.medium">Средний</span>
+                        </div>
+                        <div class="priority-option" data-priority="high" onclick="selectPriority('high')">
+                            <div class="dot" style="background: #ff6b6b;"></div>
+                            <span data-i18n="priority.high">Высокий</span>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="submit-btn" id="task-submit-btn" data-i18n="form.create">Создать задачу</button>
+                <button type="button" class="submit-btn btn-danger" id="task-delete-btn" style="display: none;" onclick="deleteCurrentTask()" data-i18n="form.delete">Удалить задачу</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal-overlay" id="settings-modal" onclick="closeSettings(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2 data-i18n="settings.title">Настройки</h2>
+                <button class="close-btn" onclick="closeSettings()">&times;</button>
+            </div>
+
+            <div class="settings-section">
+                <h3 data-i18n="settings.appearance">Внешний вид</h3>
+                <div class="settings-option">
+                    <span data-i18n="settings.darkTheme">Тёмная тема</span>
+                    <div class="toggle-switch" id="theme-toggle" onclick="toggleTheme()"></div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h3 data-i18n="settings.language">Язык</h3>
+                <div class="lang-selector">
+                    <div class="lang-option" data-lang="ru" onclick="setLanguage('ru')">🇷🇺 Русский</div>
+                    <div class="lang-option" data-lang="en" onclick="setLanguage('en')">🇬🇧 English</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        // =====================
+        // CONFIG
+        // =====================
+        const API_BASE = '/api';
+
+        // Get user ID from Telegram or use test ID
+        function getUserId() {
+            return tg.initDataUnsafe?.user?.id || 123456789; // Test ID for development
+        }
+
+        // =====================
+        // STATE
+        // =====================
+        let tasks = [];
+        let selectedPriority = 'medium';
+        let editingTaskId = null;
+        let settings = {
+            theme: 'dark',
+            language: 'ru'
+        };
+
+        // =====================
+        // API CALLS
+        // =====================
+        async function apiCall(endpoint, options = {}) {
+            try {
+                const response = await fetch(`${API_BASE}${endpoint}`, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers
+                    },
+                    ...options
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'API Error');
+                }
+
+                if (response.status === 204) return null;
+                return await response.json();
+            } catch (error) {
+                console.error('API Error:', error);
+                throw error;
+            }
+        }
+
+        async function initUser() {
+            const user = tg.initDataUnsafe?.user;
+            try {
+                await apiCall('/users/init', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        telegramId: getUserId(),
+                        firstName: user?.first_name || 'Test',
+                        lastName: user?.last_name || 'User',
+                        username: user?.username || 'testuser',
+                        languageCode: user?.language_code || 'ru'
+                    })
+                });
+            } catch (e) {
+                console.error('Failed to init user:', e);
+            }
+        }
+
+        async function fetchTasks() {
+            try {
+                tasks = await apiCall(`/users/${getUserId()}/tasks`);
+                renderTasks();
+            } catch (e) {
+                console.error('Failed to fetch tasks:', e);
+                // Fallback to localStorage
+                const saved = localStorage.getItem('tasks');
+                if (saved) tasks = JSON.parse(saved);
+                renderTasks();
+            }
+        }
+
+        async function fetchSettings() {
+            try {
+                const serverSettings = await apiCall(`/users/${getUserId()}/settings`);
+                settings.theme = serverSettings.theme.toLowerCase();
+                settings.language = serverSettings.language;
+                applyTheme();
+                applyTranslations();
+            } catch (e) {
+                console.error('Failed to fetch settings:', e);
+                // Fallback to localStorage
+                const saved = localStorage.getItem('taskapp_settings');
+                if (saved) settings = { ...settings, ...JSON.parse(saved) };
+                applyTheme();
+                applyTranslations();
+            }
+        }
+
+        async function createTaskAPI(taskData) {
+            return await apiCall(`/users/${getUserId()}/tasks`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    title: taskData.title,
+                    description: taskData.description,
+                    dueDate: taskData.date || null,
+                    priority: taskData.priority.toUpperCase()
+                })
+            });
+        }
+
+        async function updateTaskAPI(taskId, taskData) {
+            return await apiCall(`/users/${getUserId()}/tasks/${taskId}`, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    title: taskData.title,
+                    description: taskData.description,
+                    dueDate: taskData.date || null,
+                    priority: taskData.priority.toUpperCase(),
+                    completed: taskData.completed
+                })
+            });
+        }
+
+        async function toggleTaskAPI(taskId) {
+            return await apiCall(`/users/${getUserId()}/tasks/${taskId}/toggle`, {
+                method: 'PATCH'
+            });
+        }
+
+        async function deleteTaskAPI(taskId) {
+            await apiCall(`/users/${getUserId()}/tasks/${taskId}`, {
+                method: 'DELETE'
+            });
+        }
+
+        async function updateSettingsAPI() {
+            try {
+                await apiCall(`/users/${getUserId()}/settings`, {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        theme: settings.theme.toUpperCase(),
+                        language: settings.language
+                    })
+                });
+            } catch (e) {
+                console.error('Failed to save settings:', e);
+            }
+            // Also save to localStorage as backup
+            localStorage.setItem('taskapp_settings', JSON.stringify(settings));
+        }
+
+        // =====================
+        // I18N
+        // =====================
+        const translations = {
+            ru: {
+                'app.title': '📋 Мои задачи',
+                'greeting': 'Добро пожаловать!',
+                'greeting.user': 'Привет, {name}! 👋',
+                'stats.total': 'Всего',
+                'stats.completed': 'Выполнено',
+                'stats.pending': 'В работе',
+                'sections.tasks': 'Задачи',
+                'empty.message': 'Задач пока нет.\nНажмите + чтобы создать!',
+                'modal.newTask': 'Новая задача',
+                'modal.editTask': 'Редактирование',
+                'form.title': 'Название',
+                'form.titlePlaceholder': 'Что нужно сделать?',
+                'form.description': 'Описание',
+                'form.descriptionPlaceholder': 'Дополнительные детали...',
+                'form.date': 'Дата',
+                'form.priority': 'Приоритет',
+                'form.create': 'Создать задачу',
+                'form.save': 'Сохранить',
+                'form.delete': 'Удалить задачу',
+                'priority.low': 'Низкий',
+                'priority.medium': 'Средний',
+                'priority.high': 'Высокий',
+                'settings.title': 'Настройки',
+                'settings.appearance': 'Внешний вид',
+                'settings.darkTheme': 'Тёмная тема',
+                'settings.language': 'Язык',
+                'confirm.delete': 'Удалить задачу?',
+                'loading': 'Загрузка...'
+            },
+            en: {
+                'app.title': '📋 My Tasks',
+                'greeting': 'Welcome!',
+                'greeting.user': 'Hello, {name}! 👋',
+                'stats.total': 'Total',
+                'stats.completed': 'Done',
+                'stats.pending': 'Pending',
+                'sections.tasks': 'Tasks',
+                'empty.message': 'No tasks yet.\nTap + to create one!',
+                'modal.newTask': 'New Task',
+                'modal.editTask': 'Edit Task',
+                'form.title': 'Title',
+                'form.titlePlaceholder': 'What needs to be done?',
+                'form.description': 'Description',
+                'form.descriptionPlaceholder': 'Additional details...',
+                'form.date': 'Date',
+                'form.priority': 'Priority',
+                'form.create': 'Create Task',
+                'form.save': 'Save',
+                'form.delete': 'Delete Task',
+                'priority.low': 'Low',
+                'priority.medium': 'Medium',
+                'priority.high': 'High',
+                'settings.title': 'Settings',
+                'settings.appearance': 'Appearance',
+                'settings.darkTheme': 'Dark Theme',
+                'settings.language': 'Language',
+                'confirm.delete': 'Delete task?',
+                'loading': 'Loading...'
+            }
+        };
+
+        function t(key, params = {}) {
+            let text = translations[settings.language][key] || key;
+            Object.keys(params).forEach(k => {
+                text = text.replace(`{${k}}`, params[k]);
+            });
+            return text;
+        }
+
+        function applyTranslations() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                el.textContent = t(key);
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                el.placeholder = t(key);
+            });
+
+            // Update title
+            document.getElementById('app-title').textContent = t('app.title');
+
+            // Update greeting
+            const user = tg.initDataUnsafe?.user;
+            if (user) {
+                document.getElementById('greeting').textContent = t('greeting.user', { name: user.first_name });
+            } else {
+                document.getElementById('greeting').textContent = t('greeting');
+            }
+
+            // Update language selector
+            document.querySelectorAll('.lang-option').forEach(el => {
+                el.classList.toggle('selected', el.dataset.lang === settings.language);
+            });
+        }
+
+        async function setLanguage(lang) {
+            settings.language = lang;
+            await updateSettingsAPI();
+            applyTranslations();
+            renderTasks();
+            haptic('light');
+        }
+
+        // =====================
+        // THEME
+        // =====================
+        function applyTheme() {
+            document.body.classList.toggle('light-theme', settings.theme === 'light');
+            document.getElementById('theme-toggle').classList.toggle('active', settings.theme === 'dark');
+        }
+
+        async function toggleTheme() {
+            settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+            await updateSettingsAPI();
+            applyTheme();
+            haptic('light');
+        }
+
+        // =====================
+        // SETTINGS
+        // =====================
+        function openSettings() {
+            document.getElementById('settings-modal').classList.add('active');
+            haptic('light');
+        }
+
+        function closeSettings(event) {
+            if (event && event.target !== event.currentTarget) return;
+            document.getElementById('settings-modal').classList.remove('active');
+        }
+
+        // =====================
+        // TASKS
+        // =====================
+        function renderTasks() {
+            const list = document.getElementById('task-list');
+
+            // Normalize task data from API
+            const normalizedTasks = tasks.map(task => ({
+                id: task.id,
+                title: task.title,
+                description: task.description,
+                date: task.dueDate,
+                priority: (task.priority || 'medium').toLowerCase(),
+                completed: task.completed
+            }));
+
+            const activeTasks = normalizedTasks.filter(t => !t.completed);
+            const completedTasks = normalizedTasks.filter(t => t.completed);
+
+            document.getElementById('total-tasks').textContent = normalizedTasks.length;
+            document.getElementById('completed-tasks').textContent = completedTasks.length;
+            document.getElementById('pending-tasks').textContent = activeTasks.length;
+
+            if (normalizedTasks.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📝</div>
+                        <p>${t('empty.message').replace('\n', '<br>')}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const sortedTasks = [...activeTasks, ...completedTasks];
+
+            list.innerHTML = sortedTasks.map(task => `
+                <div class="task-item ${task.completed ? 'completed' : ''}" data-id="${task.id}">
+                    <div class="checkbox ${task.completed ? 'checked' : ''}" onclick="event.stopPropagation(); toggleTask(${task.id})"></div>
+                    <div class="task-content" onclick="openTaskForEdit(${task.id})">
+                        <div class="task-title">${escapeHtml(task.title)}</div>
+                        ${task.description ? `<div class="task-description">${escapeHtml(task.description)}</div>` : ''}
+                        <div class="task-meta">
+                            <span><div class="priority ${task.priority}"></div>${t('priority.' + task.priority)}</span>
+                            ${task.date ? `<span>📅 ${formatDate(task.date)}</span>` : ''}
+                        </div>
+                    </div>
+                    <button class="delete-btn" onclick="event.stopPropagation(); deleteTask(${task.id})">🗑</button>
+                </div>
+            `).join('');
+        }
+
+        function openTaskModal() {
+            editingTaskId = null;
+            document.getElementById('task-form').reset();
+            selectPriority('medium');
+            document.getElementById('task-modal-title').textContent = t('modal.newTask');
+            document.getElementById('task-submit-btn').textContent = t('form.create');
+            document.getElementById('task-delete-btn').style.display = 'none';
+            document.getElementById('task-modal').classList.add('active');
+            document.getElementById('task-title').focus();
+            haptic('light');
+        }
+
+        function openTaskForEdit(id) {
+            const task = tasks.find(t => t.id === id);
+            if (!task) return;
+
+            editingTaskId = id;
+            document.getElementById('task-title').value = task.title;
+            document.getElementById('task-description').value = task.description || '';
+            document.getElementById('task-date').value = task.dueDate || '';
+            selectPriority((task.priority || 'medium').toLowerCase());
+
+            document.getElementById('task-modal-title').textContent = t('modal.editTask');
+            document.getElementById('task-submit-btn').textContent = t('form.save');
+            document.getElementById('task-delete-btn').style.display = 'block';
+            document.getElementById('task-modal').classList.add('active');
+            haptic('light');
+        }
+
+        function closeTaskModal(event) {
+            if (event && event.target !== event.currentTarget) return;
+            document.getElementById('task-modal').classList.remove('active');
+            editingTaskId = null;
+        }
+
+        async function saveTask(event) {
+            event.preventDefault();
+
+            const title = document.getElementById('task-title').value.trim();
+            const description = document.getElementById('task-description').value.trim();
+            const date = document.getElementById('task-date').value;
+
+            if (!title) return;
+
+            try {
+                if (editingTaskId) {
+                    const existingTask = tasks.find(t => t.id === editingTaskId);
+                    await updateTaskAPI(editingTaskId, {
+                        title,
+                        description,
+                        date,
+                        priority: selectedPriority,
+                        completed: existingTask?.completed || false
+                    });
+                } else {
+                    await createTaskAPI({
+                        title,
+                        description,
+                        date,
+                        priority: selectedPriority
+                    });
+                }
+
+                await fetchTasks();
+                closeTaskModal();
+                haptic('medium');
+
+                document.getElementById('task-form').reset();
+                selectPriority('medium');
+            } catch (e) {
+                console.error('Failed to save task:', e);
+                haptic('error');
+            }
+        }
+
+        async function toggleTask(id) {
+            try {
+                await toggleTaskAPI(id);
+                await fetchTasks();
+                haptic('light');
+            } catch (e) {
+                console.error('Failed to toggle task:', e);
+            }
+        }
+
+        function deleteTask(id) {
+            const confirmMsg = t('confirm.delete');
+            if (tg.showConfirm) {
+                tg.showConfirm(confirmMsg, (confirmed) => {
+                    if (confirmed) removeTask(id);
+                });
+            } else {
+                if (confirm(confirmMsg)) removeTask(id);
+            }
+        }
+
+        function deleteCurrentTask() {
+            if (editingTaskId) {
+                deleteTask(editingTaskId);
+                closeTaskModal();
+            }
+        }
+
+        async function removeTask(id) {
+            try {
+                await deleteTaskAPI(id);
+                await fetchTasks();
+                haptic('success');
+            } catch (e) {
+                console.error('Failed to delete task:', e);
+            }
+        }
+
+        function selectPriority(priority) {
+            selectedPriority = priority;
+            document.querySelectorAll('.priority-option').forEach(el => {
+                el.classList.toggle('selected', el.dataset.priority === priority);
+            });
+        }
+
+        // =====================
+        // UTILS
+        // =====================
+        function haptic(type) {
+            if (tg.HapticFeedback) {
+                if (type === 'success' || type === 'error' || type === 'warning') {
+                    tg.HapticFeedback.notificationOccurred(type);
+                } else {
+                    tg.HapticFeedback.impactOccurred(type);
+                }
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            const options = { day: 'numeric', month: 'short' };
+            return date.toLocaleDateString(settings.language === 'ru' ? 'ru-RU' : 'en-US', options);
+        }
+
+        // =====================
+        // INIT
+        // =====================
+        async function init() {
+            await initUser();
+            await fetchSettings();
+            await fetchTasks();
+        }
+
+        init();
+    </script>
+</body>
+</html>
